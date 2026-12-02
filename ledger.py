@@ -27,6 +27,7 @@ def issue_with_ledger(
     grade: float,
     issue_date: Any,
     user_id: Optional[int] = None,
+    issued_at: Optional[Any] = None,
 ) -> int:
     """
     Atomically insert a certificate, append its ledger_blocks entry, and write
@@ -42,19 +43,34 @@ def issue_with_ledger(
         row = cur.fetchone()
         prev_hash = row[0] if row else GENESIS_HASH
 
-        cur.execute(
-            """
-            INSERT INTO certificates
-                (student_id, institution_id, course_name, grade, issue_date, issued_by_user_id)
-            VALUES (%s, %s, %s, %s, %s, %s);
-            """,
-            (student_id, institution_id, course_name, grade, norm_date, user_id),
-        )
+        if issued_at is not None:
+            cur.execute(
+                """
+                INSERT INTO certificates
+                    (student_id, institution_id, course_name, grade, issue_date, issued_by_user_id, issued_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s);
+                """,
+                (student_id, institution_id, course_name, grade, norm_date, user_id, issued_at),
+            )
+        else:
+            cur.execute(
+                """
+                INSERT INTO certificates
+                    (student_id, institution_id, course_name, grade, issue_date, issued_by_user_id)
+                VALUES (%s, %s, %s, %s, %s, %s);
+                """,
+                (student_id, institution_id, course_name, grade, norm_date, user_id),
+            )
         cert_id = cur.lastrowid
 
-        new_hash = compute_hash(
-            student_id, institution_id, course_name, grade, norm_date, prev_hash
+        
+        cur.execute(
+            "SELECT student_id, institution_id, course_name, grade, issue_date "
+            "FROM certificates WHERE cert_id = %s;",
+            (cert_id,),
         )
+        stored = cur.fetchone()
+        new_hash = compute_hash(*stored, prev_hash)
 
         cur.execute(
             """
@@ -111,7 +127,7 @@ def verify_chain() -> Dict[str, Any]:
                 c.grade,
                 c.issue_date
             FROM ledger_blocks lb
-            JOIN certificates c ON c.cert_id = lb.cert_id
+            LEFT JOIN certificates c ON c.cert_id = lb.cert_id
             ORDER BY lb.block_id ASC;
             """
         )
@@ -140,6 +156,14 @@ def verify_chain() -> Dict[str, Any]:
                 "first_bad_block": block_id,
                 "reason": "chain link broken",
             }
+
+            if student_id is None:
+                return {
+                    "ok": False,
+                    "total_blocks": total_blocks,
+                    "first_bad_block": block_id,
+                    "reason": "certificate missing",
+                }
 
         recomputed = compute_hash(
             student_id, institution_id, course_name, grade, issue_date, prev_hash
