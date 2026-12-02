@@ -28,6 +28,7 @@ from flask import (Flask, abort, redirect, render_template_string, request,
 
 from db_connect import get_connection
 import issue_signed_certificate
+import ledger
 import legacy_check
 import make_qr
 import presentation
@@ -313,26 +314,12 @@ def issuer():
                     "and the date in YYYY-MM-DD format.", **ctx)
     course_name = form["course_name"].strip()
 
-    conn = get_connection()
     try:
-        cur = conn.cursor()
-        cur.execute(
-            "INSERT INTO certificates (student_id, institution_id, course_name, grade, issue_date) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (student_id, institution_id, course_name, grade, issue_date),
+        cert_id = ledger.issue_with_ledger(
+            student_id, institution_id, course_name, grade, issue_date, user_id=None
         )
-        conn.commit()
-        cert_id = cur.lastrowid
     except Exception as exc:
         return page("Issuer", ISSUER_TPL, error="Database error inserting certificate: {}".format(exc), **ctx)
-    finally:
-        conn.close()
-
-    try:
-        issue_signed_certificate.sign_certificate(cert_id, institution_id)
-    except Exception as exc:
-        return page("Issuer", ISSUER_TPL,
-                    error="Certificate #{} was saved but signing failed: {}".format(cert_id, exc), **ctx)
 
     proof_ok = _ensure_presentation(cert_id)
     qr_ok = proof_ok and os.path.exists(_pres_qr_path(cert_id))

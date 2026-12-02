@@ -170,7 +170,7 @@ def main():
 
     # Real run: imports here so --dry-run works anywhere.
     from db_connect import get_connection
-    from issue_signed_certificate import sign_certificate
+    from ledger import issue_with_ledger
     from revoke_certificate import revoke_certificate
     import publisher
 
@@ -209,20 +209,17 @@ def main():
         for s in p["students"]:
             cur.execute("INSERT INTO students (name, roll_number) VALUES (%s, %s)", (s["name"], s["roll"]))
             student_id = cur.lastrowid
-            cur.execute(
-                "INSERT INTO certificates (student_id, institution_id, course_name, grade, issue_date) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (student_id, inst_id, s["course"], s["grade"], s["date"]))
             conn.commit()
-            cert_id = cur.lastrowid
             totals["students"] += 1
             try:
-                sign_certificate(cert_id, inst_id)
+                cert_id = issue_with_ledger(
+                    student_id, inst_id, s["course"], s["grade"], s["date"]
+                )
                 new_certs.append(cert_id)
                 totals["signed"] += 1
             except Exception as exc:
                 totals["failed"] += 1
-                print("   signing failed for cert %s: %s" % (cert_id, exc))
+                print("   issuing/signing failed for student %s: %s" % (student_id, exc))
 
         # 3. legacy records
         for rec in p["legacy"]:
