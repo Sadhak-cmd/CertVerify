@@ -3,10 +3,10 @@
     "version": 1,
     "institution_id": 6,
     "key_id": "5adf792c3307e2beea60c92251367b156e92988f24f3db5ad798c89b7ccc6e30",
-    "issued_at": "2026-11-04T06:39:51Z",
-    "valid_until": "2026-11-05T06:39:51Z",
-    "ledger_head": "df31d35af5c8fa2ce3d39aebae02357ab9672b398234935f7d06e8da27da244e",
-    "ledger_count": 31,
+    "issued_at": "2026-12-02T11:51:03Z",
+    "valid_until": "2026-12-03T11:51:03Z",
+    "ledger_head": "887b011ff29f255883efb8589a30554dbbd265ee07adccc5192cc4ed12ddbe4f",
+    "ledger_count": 33,
     "revocations": [
       {
         "cert_id": 276,
@@ -28,5 +28,5 @@
       }
     ]
   },
-  "signature": "O/14FngmgCxWpHb3gQ4Gz5UTiU1cK5G7FPO9VFhVjVWhIo3RNDQAqUE1KQLNiZTni0jQrTegtiWrx4mNIJQNJIIMuPjo+Kb10DjftSJQRYsZxwvw28F8MdQoNnduKgm7SWTsnl/IhPnZV5TiEJwH9n6gKAHR7FTprNFLqXKWnHNEtnKmNJ/6AzQTYcZqBI5JfCfJ0WdS6qioFoRywP9IEhtnt60YoNRInVkMmBQXTWpjJuvySgURu3V+0dHhFVB9ZVj5l3OYCvTJGa2uRJzb3lD2hP+1pzcJXeHcZIda7WAHQfGQlxQ+9KwPRWAPayglZsOu6Jc1rdGJtnC8RQK9yQ=="
+  "signature": "CrbDHVrZ8J1oP+a8z/qCrfMaVwAB165UqyZevOopuSHK6Y/uYFHJUz/fT2VkkGA15001UNUD3Na9qpodzoOkq4or1JUW1KYsu4HLm2/yfDQ2FwSDNHfOvnM7bTTu2J0AYc6EGbBA6qqKxINsO0U4c7mHM7SK0kN8iGstxvxgAH1jR79qbSPg1rnKIB9CQd02/XEy745PMcs2VAgHklkgfMzWYHtJIkTUnOXSzUYpgoT15c2JrqLzu6BEBPeBt9lCuir6lRLzilmVh6ZiuWHgT6exC5XoKRfPI/0FlunnGtTJ6AfwgMg0CaTPA23IBRvcm8XgQoQkeQJWoMnBOm647g=="
 }

@@ -27,7 +27,7 @@ from flask import (Flask, abort, redirect, render_template_string, request,
                    send_from_directory)
 
 from db_connect import get_connection
-from auth import auth_bp, current_user
+from auth import auth_bp, current_user, role_required
 import issue_signed_certificate
 import ledger
 import legacy_check
@@ -210,40 +210,60 @@ def _revocation_pill(cert_id):
 
 HOME_TPL = """
 <h1>Academic certificate verification</h1>
-<p class="sub">Digitally signed credentials and legacy paper-certificate checks, with no per-certificate lookup.</p>
+<p class="sub">Digitally signed credentials, hash-chained ledger, and legacy paper-certificate checks.</p>
+
+{% if user %}
+<div class="banner valid">
+  <b>Signed in as {{ user.username }} ({{ user.role }})</b>
+  You belong to the <b>{{ user.role|capitalize }}</b> portal.
+  <a href="/logout" style="margin-left:12px;">Logout</a>
+</div>
+{% endif %}
+
 <div class="tiles">
-  <a class="tile" href="/issuer">
-    <span class="tile-num" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M7 8h6M7 11h3"/><circle cx="16.5" cy="12" r="2"/><path d="M15.5 13.8L15 20l1.5-1 1.5 1-.5-6.2"/></svg></span><span class="tile-go" aria-hidden="true">&rarr;</span>
-    <span class="tile-body"><span class="tile-title">Issuer</span>
-      <span class="tile-desc">Issue and sign a new certificate</span></span>
-  </a>
-  <a class="tile" href="/issuer/revoke">
-    <span class="tile-num" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 9h10M7 13h6"/><path d="M4 21L20 3"/></svg></span><span class="tile-go" aria-hidden="true">&rarr;</span>
-    <span class="tile-body"><span class="tile-title">Revoke</span>
-      <span class="tile-desc">Revoke a certificate (hash-chained log)</span></span>
-  </a>
-  <a class="tile" href="/holder">
-    <span class="tile-num" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h12v3"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13.5h2"/></svg></span><span class="tile-go" aria-hidden="true">&rarr;</span>
-    <span class="tile-body"><span class="tile-title">Holder wallet</span>
-      <span class="tile-desc">Download your credential and a minimal shareable proof (QR) by roll number</span></span>
-  </a>
-  <a class="tile" href="/verifier">
-    <span class="tile-num" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span class="tile-go" aria-hidden="true">&rarr;</span>
-    <span class="tile-body"><span class="tile-title">Verifier</span>
-      <span class="tile-desc">Verify a credential locally: no database, no per-certificate lookup</span></span>
-  </a>
-  <a class="tile" href="/verifier/legacy">
-    <span class="tile-num" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15h6M9 18h4"/></svg></span><span class="tile-go" aria-hidden="true">&rarr;</span>
-    <span class="tile-body"><span class="tile-title">Legacy check (OCR)</span>
-      <span class="tile-desc">Photograph or upload a paper certificate and match it against institution records</span></span>
-  </a>
+  <div class="tile">
+    <span class="tile-body">
+      <span class="tile-title">Registrar portal {% if user and user.role == 'registrar' %}<span class="pill ok">Your portal</span>{% endif %}</span>
+      <span class="tile-desc">Issue, sign, and revoke certificates for your institution</span>
+      <p style="margin-top:8px;">
+        <a class="btn" href="{{ '/registrar' if (user and user.role == 'registrar') else '/login?next=/registrar' }}">Open Registrar</a>
+      </p>
+    </span>
+  </div>
+  <div class="tile">
+    <span class="tile-body">
+      <span class="tile-title">Student portal {% if user and user.role == 'student' %}<span class="pill ok">Your portal</span>{% endif %}</span>
+      <span class="tile-desc">View your certificates, download credentials, and share proofs</span>
+      <p style="margin-top:8px;">
+        <a class="btn" href="{{ '/student' if (user and user.role == 'student') else '/login?next=/student' }}">Open Student</a>
+      </p>
+    </span>
+  </div>
+  <div class="tile">
+    <span class="tile-body">
+      <span class="tile-title">Verifier</span>
+      <span class="tile-desc">Verify a digital credential or legacy paper certificate publicly</span>
+      <p style="margin-top:8px;">
+        <a class="btn" href="/verifier">Open Verifier</a>
+      </p>
+    </span>
+  </div>
+  <div class="tile">
+    <span class="tile-body">
+      <span class="tile-title">Auditor {% if user and user.role == 'auditor' %}<span class="pill ok">Your portal</span>{% endif %}</span>
+      <span class="tile-desc">Inspect hash-chain integrity, audit logs, and anomaly scores</span>
+      <p style="margin-top:8px;">
+        <a class="btn" href="{{ '/auditor' if (user and user.role == 'auditor') else '/login?next=/auditor' }}">Open Auditor</a>
+      </p>
+    </span>
+  </div>
 </div>
 """
 
 
 @app.route("/")
 def home():
-    return page("Home", HOME_TPL)
+    return page("Home", HOME_TPL, user=current_user())
 
 
 # --------------------------------------------------------------------------
@@ -251,8 +271,9 @@ def home():
 # --------------------------------------------------------------------------
 
 ISSUER_TPL = """
-<h1>Issuer</h1>
-<p class="sub">Issue a certificate and sign it with the institution's private key.</p>
+<h1>Registrar portal</h1>
+<p class="sub">Issue a certificate and sign it with your institution's private key.
+  <a href="/registrar/revoke" style="margin-left:12px;">Revoke a certificate &rarr;</a></p>
 
 {% if error %}<div class="banner invalid"><b>Could not issue</b>{{ error }}</div>{% endif %}
 
@@ -274,14 +295,10 @@ ISSUER_TPL = """
 {% endif %}
 
 <div class="card">
-<form method="post">
+<form method="post" action="/registrar/issue">
   <label>Student</label>
   <select name="student_id" required>
     {% for s in students %}<option value="{{ s.id }}" {% if form.get('student_id') == s.id|string %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
-  </select>
-  <label>Institution</label>
-  <select name="institution_id" required>
-    {% for i in institutions %}<option value="{{ i.id }}" {% if form.get('institution_id') == i.id|string %}selected{% endif %}>{{ i.label }}</option>{% endfor %}
   </select>
   <label>Course name</label>
   <input name="course_name" value="{{ form.get('course_name', '') }}" required>
@@ -292,45 +309,80 @@ ISSUER_TPL = """
   <button type="submit">Issue and sign</button>
 </form>
 </div>
+
+<div class="card">
+  <b>Institution certificates</b>
+  <table>
+    <tr><th>ID</th><th>Student</th><th>Course</th><th>Grade</th><th>Issued</th><th>Status</th></tr>
+    {% for r in history %}
+    <tr><td>{{ r.cert_id }}</td><td>{{ r.student_name }}</td><td>{{ r.course_name }}</td>
+        <td>{{ r.grade }}</td><td>{{ r.issue_date }}</td>
+        <td><span class="pill {{ 'bad' if r.revoked == 'yes' else 'ok' }}">{{ 'REVOKED' if r.revoked == 'yes' else 'active' }}</span></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No certificates issued for this institution yet.</td></tr>{% endfor %}
+  </table>
+</div>
 """
 
 
-@app.route("/issuer", methods=["GET", "POST"])
-def issuer():
+def _institution_history(institution_id):
+    conn = get_connection()
     try:
-        students, institutions = _load_choices()
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            "SELECT cert_id, student_name, course_name, grade, issue_date, revoked "
+            "FROM v_certificate_status WHERE institution_id = %s ORDER BY cert_id DESC LIMIT 25;",
+            (institution_id,),
+        )
+        return cur.fetchall()
+    finally:
+        conn.close()
+
+
+@app.route("/issuer", methods=["GET", "POST"])
+def issuer_redirect():
+    return redirect("/registrar")
+
+
+@app.route("/registrar", methods=["GET"])
+@app.route("/registrar/issue", methods=["GET", "POST"])
+@role_required("registrar")
+def issuer():
+    user = current_user()
+    institution_id = user["institution_id"]
+    try:
+        students, _ = _load_choices()
+        history = _institution_history(institution_id)
     except Exception as exc:
-        return page("Issuer", ISSUER_TPL, students=[], institutions=[], form={}, issued=None,
-                    error="Database error while loading students/institutions: {}".format(exc))
+        return page("Registrar", ISSUER_TPL, students=[], history=[], form={}, issued=None,
+                    error="Database error while loading students/history: {}".format(exc))
 
     if request.method == "GET":
-        return page("Issuer", ISSUER_TPL, students=students, institutions=institutions,
+        return page("Registrar", ISSUER_TPL, students=students, history=history,
                     form={}, issued=None, error=None)
 
     form = request.form
-    ctx = dict(students=students, institutions=institutions, form=form, issued=None)
+    ctx = dict(students=students, history=history, form=form, issued=None)
 
-    missing = [f for f in ("student_id", "institution_id", "course_name", "grade", "issue_date")
+    missing = [f for f in ("student_id", "course_name", "grade", "issue_date")
                if not form.get(f, "").strip()]
     if missing:
-        return page("Issuer", ISSUER_TPL, error="Missing fields: {}".format(", ".join(missing)), **ctx)
+        return page("Registrar", ISSUER_TPL, error="Missing fields: {}".format(", ".join(missing)), **ctx)
 
     try:
         student_id = int(form["student_id"])
-        institution_id = int(form["institution_id"])
         grade = float(form["grade"])
         issue_date = date.fromisoformat(form["issue_date"].strip())
     except ValueError:
-        return page("Issuer", ISSUER_TPL, error="Student/institution must be numbers, grade a number, "
+        return page("Registrar", ISSUER_TPL, error="Student must be a number, grade a number, "
                     "and the date in YYYY-MM-DD format.", **ctx)
     course_name = form["course_name"].strip()
 
     try:
         cert_id = ledger.issue_with_ledger(
-            student_id, institution_id, course_name, grade, issue_date, user_id=None
+            student_id, institution_id, course_name, grade, issue_date, user_id=user["user_id"]
         )
     except Exception as exc:
-        return page("Issuer", ISSUER_TPL, error="Database error inserting certificate: {}".format(exc), **ctx)
+        return page("Registrar", ISSUER_TPL, error="Database error inserting certificate: {}".format(exc), **ctx)
 
     proof_ok = _ensure_presentation(cert_id)
     qr_ok = proof_ok and os.path.exists(_pres_qr_path(cert_id))
@@ -339,9 +391,10 @@ def issuer():
     except Exception:
         pass
 
+    ctx["history"] = _institution_history(institution_id)
     ctx["issued"] = {"cert_id": cert_id, "qr": qr_ok, "proof": proof_ok}
     ctx["form"] = {}
-    return page("Issuer", ISSUER_TPL, error=None, **ctx)
+    return page("Registrar", ISSUER_TPL, error=None, **ctx)
 
 
 # --------------------------------------------------------------------------
@@ -403,7 +456,14 @@ def _revoke_page(form, headline=None, message=None, css="warn"):
 
 
 @app.route("/issuer/revoke", methods=["GET", "POST"])
+def revoke_redirect():
+    return redirect("/registrar/revoke")
+
+
+@app.route("/registrar/revoke", methods=["GET", "POST"])
+@role_required("registrar")
 def revoke():
+    user = current_user()
     if request.method == "GET":
         return _revoke_page({})
 
@@ -426,6 +486,12 @@ def revoke():
             conn.close()
         if not exists:
             return _revoke_page(form, "Not found", "No certificate with ID {}.".format(cert_id), "warn")
+        if int(exists[1]) != int(user["institution_id"]):
+            return page(
+                "Forbidden",
+                "<div class='banner bad'><b>403 Forbidden</b>"
+                "You cannot revoke a certificate belonging to another institution.</div>",
+            ), 403
         if revoke_certificate.is_revoked(cert_id):
             return _revoke_page(form, "Already revoked", "Certificate {} is already revoked.".format(cert_id), "warn")
         revoke_certificate.revoke_certificate(cert_id, reason)
@@ -489,12 +555,124 @@ HOLDER_TPL = """
 """
 
 
+@app.route("/student")
+@role_required("student")
+def student_portal():
+    user = current_user()
+    student_id = user["student_id"]
+    conn = get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            """
+            SELECT v.cert_id, v.course_name, v.grade, v.issue_date, v.institution_name, v.revoked,
+                   COUNT(cr.credential_id) AS signed
+            FROM v_certificate_status v
+            LEFT JOIN credentials cr ON cr.cert_id = v.cert_id
+            WHERE v.student_id = %s
+            GROUP BY v.cert_id, v.course_name, v.grade, v.issue_date, v.institution_name, v.revoked
+            ORDER BY v.cert_id DESC;
+            """,
+            (student_id,),
+        )
+        certs = cur.fetchall()
+    finally:
+        conn.close()
+
+    for c in certs:
+        c["signed"] = bool(c["signed"])
+        c["has_file"] = os.path.exists(_cred_path(c["cert_id"]))
+        c["has_proof"] = c["has_file"] and _ensure_presentation(c["cert_id"])
+        c["has_qr"] = c["has_proof"] and os.path.exists(_pres_qr_path(c["cert_id"]))
+        c["pill"] = "bad" if c["revoked"] == "yes" else "ok"
+
+    STUDENT_TPL = """
+    <h1>Student portal</h1>
+    <p class="sub">Your issued certificates, downloadable credentials, and shareable proofs.</p>
+    <div class="card">
+      <b>My certificates</b>
+      {% for c in certs %}
+      <hr>
+      <p><b>{{ c.course_name }}</b> <span class="muted">({{ c.institution_name }}, #{{ c.cert_id }}, issued {{ c.issue_date }})</span>
+         <span class="pill {{ c.pill }}">{{ 'REVOKED' if c.pill == 'bad' else 'active' }}</span></p>
+      {% if c.signed and c.has_file %}
+        <p><a class="btn" href="/credentials/credential_{{ c.cert_id }}.json">Download full credential (private)</a>
+           {% if c.has_proof %}<a class="btn" href="/credentials/presentation_{{ c.cert_id }}.json">Download shareable proof</a>{% endif %}</p>
+        {% if c.has_qr %}<img class="qr" src="/credentials/presentation_{{ c.cert_id }}_qr.png" alt="QR code">{% endif %}
+      {% else %}
+        <p class="muted">Not yet signed by the institution.</p>
+      {% endif %}
+      {% else %}
+      <p class="muted">No certificates found for your account.</p>
+      {% endfor %}
+    </div>
+    """
+    return page("Student portal", STUDENT_TPL, certs=certs)
+
+
+@app.route("/student/cert/<int:cert_id>")
+@role_required("student")
+def student_cert_detail(cert_id):
+    user = current_user()
+    conn = get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            "SELECT * FROM v_certificate_status WHERE cert_id = %s AND student_id = %s;",
+            (cert_id, user["student_id"]),
+        )
+        cert = cur.fetchone()
+    finally:
+        conn.close()
+    if not cert:
+        abort(404)
+    return page(
+        f"Certificate #{cert_id}",
+        "<h1>Certificate #{{ cert.cert_id }}</h1>"
+        "<div class='card'><p><b>Course:</b> {{ cert.course_name }}</p>"
+        "<p><b>Institution:</b> {{ cert.institution_name }}</p>"
+        "<p><b>Grade:</b> {{ cert.grade }}</p>"
+        "<p><b>Issued:</b> {{ cert.issue_date }}</p>"
+        "<p><b>Status:</b> {{ 'REVOKED' if cert.revoked == 'yes' else 'active' }}</p></div>",
+        cert=cert,
+    )
+
+
+@app.route("/auditor")
+@role_required("auditor")
+def auditor_portal():
+    AUDITOR_TPL = """
+    <h1>Auditor portal</h1>
+    <p class="sub">Read-only oversight tools for chain integrity, audit logs, and anomaly detection.</p>
+    <div class="tiles">
+      <div class="tile"><span class="tile-body">
+        <span class="tile-title">Chain audit</span>
+        <span class="tile-desc">Verify the full hash chain across all ledger blocks</span>
+        <p style="margin-top:8px;"><button class="btn" disabled>Coming soon</button></p>
+      </span></div>
+      <div class="tile"><span class="tile-body">
+        <span class="tile-title">Audit log</span>
+        <span class="tile-desc">Inspect login, issuance, and revocation events</span>
+        <p style="margin-top:8px;"><button class="btn" disabled>Coming soon</button></p>
+      </span></div>
+      <div class="tile"><span class="tile-body">
+        <span class="tile-title">Anomaly scores</span>
+        <span class="tile-desc">Review IsolationForest anomaly flags and reasons</span>
+        <p style="margin-top:8px;"><button class="btn" disabled>Coming soon</button></p>
+      </span></div>
+    </div>
+    """
+    return page("Auditor", AUDITOR_TPL)
+
+
 @app.route("/holder")
+@role_required("student")
 def holder_index():
     return page("Holder", HOLDER_TPL, roll=None, certs=None, error=None)
 
 
 @app.route("/holder/lookup")
+@role_required("student")
 def holder_lookup():
     roll = request.args.get("roll", "").strip()
     if not roll:
@@ -503,6 +681,7 @@ def holder_lookup():
 
 
 @app.route("/holder/<roll_number>")
+@role_required("student")
 def holder(roll_number):
     roll_number = roll_number.strip()
     try:
