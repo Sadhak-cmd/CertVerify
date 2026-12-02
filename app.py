@@ -27,6 +27,7 @@ from flask import (Flask, abort, redirect, render_template_string, request,
                    send_from_directory)
 
 from db_connect import get_connection
+from auth import auth_bp, current_user
 import issue_signed_certificate
 import ledger
 import legacy_check
@@ -44,7 +45,11 @@ os.makedirs(CRED_DIR, exist_ok=True)
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "dev-insecure-change-me")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB: phone photos are often 5-12 MB
+app.register_blueprint(auth_bp)
 MAX_IMAGE_SIDE = 2400  # longest side, in pixels, sent to OCR
 
 # --------------------------------------------------------------------------
@@ -83,6 +88,12 @@ LAYOUT = """<!doctype html>
       <a href="/verifier"{% if p == '/verifier' or p == '/verifier/refresh' %} aria-current="page"{% endif %}>Verifier</a>
       <a href="/verifier/legacy"{% if p.startswith('/verifier/legacy') %} aria-current="page"{% endif %}>Legacy check</a>
       <a class="nav-aux" href="/issuer/revoke"{% if p.startswith('/issuer/revoke') %} aria-current="page"{% endif %}>Revoke</a>
+      {% if user %}
+      <span class="nav-aux" style="margin-left:auto; opacity:0.85;">{{ user.username }}</span>
+      <a class="nav-aux" href="/logout">Logout</a>
+      {% else %}
+      <a class="nav-aux" href="/login"{% if p == '/login' %} aria-current="page"{% endif %}>Login</a>
+      {% endif %}
     </nav>
   </div>
 </header>
@@ -98,7 +109,7 @@ LAYOUT = """<!doctype html>
 def page(title, body_tpl, **ctx):
     """Render a body template, then wrap it in the shared layout."""
     body = render_template_string(body_tpl, **ctx)
-    return render_template_string(LAYOUT, title=title, body=body)
+    return render_template_string(LAYOUT, title=title, body=body, user=current_user())
 
 
 def _columns(cur_rows):
