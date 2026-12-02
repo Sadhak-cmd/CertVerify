@@ -83,6 +83,63 @@ def run_tests():
         print(f"PASS  Student 1 got 404 on student B's cert #{other_stud_cert[0]}")
 
 
+    # 8. Auditor can open /auditor/chain, /auditor/anomalies, /auditor/log;
+    #    registrar and student get 403 on all three
+    for role, kwargs in (
+        ("student", {"user_id": 10, "username": "stu_test", "student_id": 1}),
+        ("registrar", {"user_id": 20, "username": "reg_1", "institution_id": 1}),
+    ):
+        _set_session(client, role, **kwargs)
+        for path in ("/auditor/chain", "/auditor/anomalies", "/auditor/log"):
+            assert client.get(path).status_code == 403, f"Expected 403 for {role} on {path}"
+
+    _set_session(client, "auditor", user_id=None, username="auditor")
+    for path in ("/auditor/chain", "/auditor/anomalies", "/auditor/log"):
+        assert client.get(path).status_code == 200, f"Expected 200 for auditor on {path}"
+    print("PASS  Auditor opens /auditor/chain, /auditor/anomalies, /auditor/log; student/registrar get 403")
+
+    # 9. Chain audit page reports broken chain after certificate is altered and OK after restored
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT lb.block_id, lb.cert_id, c.grade "
+            "FROM ledger_blocks lb JOIN certificates c ON c.cert_id = lb.cert_id "
+            "ORDER BY lb.block_id ASC LIMIT 1;"
+        )
+        row = cur.fetchone()
+    finally:
+        conn.close()
+
+    if row:
+        _block_id, cert_id, orig_grade = row
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("UPDATE certificates SET grade = 9.99 WHERE cert_id = %s;", (cert_id,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        try:
+            resp_bad = client.post("/auditor/chain")
+            assert resp_bad.status_code == 200
+            assert b"Chain broken" in resp_bad.data, "Expected 'Chain broken' banner after tamper"
+        finally:
+            conn = get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("UPDATE certificates SET grade = %s WHERE cert_id = %s;", (orig_grade, cert_id))
+                conn.commit()
+            finally:
+                conn.close()
+
+        resp_ok = client.post("/auditor/chain")
+        assert resp_ok.status_code == 200
+        assert b"Chain OK" in resp_ok.data, "Expected 'Chain OK' banner after restore"
+        print("PASS  /auditor/chain reports broken chain on tamper and Chain OK after restore")
+
+
 if __name__ == "__main__":
     run_tests()
     print("All test_access.py checks passed!")

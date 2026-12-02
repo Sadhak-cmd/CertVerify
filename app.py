@@ -28,6 +28,7 @@ from flask import (Flask, abort, redirect, render_template_string, request,
 
 from db_connect import get_connection
 from auth import auth_bp, current_user, role_required
+import anomaly_detector
 import issue_signed_certificate
 import ledger
 import legacy_check
@@ -648,21 +649,259 @@ def auditor_portal():
       <div class="tile"><span class="tile-body">
         <span class="tile-title">Chain audit</span>
         <span class="tile-desc">Verify the full hash chain across all ledger blocks</span>
-        <p style="margin-top:8px;"><button class="btn" disabled>Coming soon</button></p>
-      </span></div>
-      <div class="tile"><span class="tile-body">
-        <span class="tile-title">Audit log</span>
-        <span class="tile-desc">Inspect login, issuance, and revocation events</span>
-        <p style="margin-top:8px;"><button class="btn" disabled>Coming soon</button></p>
+        <p style="margin-top:8px;"><a class="btn" href="/auditor/chain">Open Chain audit</a></p>
       </span></div>
       <div class="tile"><span class="tile-body">
         <span class="tile-title">Anomaly scores</span>
         <span class="tile-desc">Review IsolationForest anomaly flags and reasons</span>
-        <p style="margin-top:8px;"><button class="btn" disabled>Coming soon</button></p>
+        <p style="margin-top:8px;"><a class="btn" href="/auditor/anomalies">Open Anomalies</a></p>
+      </span></div>
+      <div class="tile"><span class="tile-body">
+        <span class="tile-title">Audit log</span>
+        <span class="tile-desc">Inspect login, issuance, and revocation events</span>
+        <p style="margin-top:8px;"><a class="btn" href="/auditor/log">Open Audit log</a></p>
       </span></div>
     </div>
     """
     return page("Auditor", AUDITOR_TPL)
+
+
+@app.route("/auditor/chain", methods=["GET", "POST"])
+@role_required("auditor")
+def auditor_chain():
+    user = current_user()
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*), MAX(block_id) FROM ledger_blocks;")
+        total_blocks, max_block_id = cur.fetchone()
+        last_hash = None
+        if max_block_id is not None:
+            cur.execute("SELECT block_hash FROM ledger_blocks WHERE block_id = %s;", (max_block_id,))
+            row = cur.fetchone()
+            last_hash = row[0] if row else None
+    finally:
+        conn.close()
+
+    audit_result = None
+    bad_cert_id = None
+    if request.method == "POST":
+        audit_result = ledger.verify_chain()
+        if not audit_result["ok"] and audit_result["first_bad_block"] is not None:
+            conn = get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "SELECT cert_id FROM ledger_blocks WHERE block_id = %s;",
+                    (audit_result["first_bad_block"],),
+                )
+                row = cur.fetchone()
+                if row:
+                    bad_cert_id = row[0]
+            finally:
+                conn.close()
+
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "INSERT INTO audit_log (user_id, action, entity, entity_id, details) VALUES (%s, %s, %s, %s, %s);",
+                (
+                    user["user_id"],
+                    "CHAIN_AUDIT",
+                    "ledger_blocks",
+                    str(audit_result["first_bad_block"]) if audit_result["first_bad_block"] else None,
+                    json.dumps(audit_result),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    CHAIN_TPL = """
+    <h1>Chain audit</h1>
+    <p class="sub"><a href="/auditor">&larr; Auditor portal</a></p>
+    <div class="card">
+      <p><b>Total blocks:</b> {{ total_blocks }}</p>
+      <p><b>Last block hash:</b> <code>{{ (last_hash[:16] ~ '...') if last_hash else 'none' }}</code></p>
+      <form method="post" style="margin-top:10px;">
+        <button type="submit">Run full audit</button>
+      </form>
+    </div>
+    {% if audit_result %}
+      {% if audit_result.ok %}
+        <div class="banner valid"><b>Chain OK</b>All {{ audit_result.total_blocks }} blocks verified cleanly.</div>
+      {% else %}
+        <div class="banner invalid">
+          <b>Chain broken at block #{{ audit_result.first_bad_block }}</b>
+          Reason: {{ audit_result.reason }}{% if bad_cert_id %} (certificate #{{ bad_cert_id }}){% endif %}.
+        </div>
+      {% endif %}
+    {% endif %}
+    """
+    return page(
+        "Chain audit",
+        CHAIN_TPL,
+        total_blocks=total_blocks,
+        last_hash=last_hash,
+        audit_result=audit_result,
+        bad_cert_id=bad_cert_id,
+    )
+
+
+@app.route("/auditor/anomalies", methods=["GET", "POST"])
+@role_required("auditor")
+def auditor_anomalies():
+    if request.method == "POST":
+        conn = get_connection()
+        try:
+            df = anomaly_detector.load_features(conn)
+            if not df.empty:
+                scored = anomaly_detector.train_and_score(df)
+                anomaly_detector.save_scores(conn, scored)
+        finally:
+            conn.close()
+        return redirect("/auditor/anomalies")
+
+    inst_filter = request.args.get("institution_id", "").strip()
+    conn = get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute("SELECT institution_id, name FROM institutions ORDER BY name;")
+        institutions = cur.fetchall()
+
+        cur.execute("SELECT COUNT(*) AS total_scored, COALESCE(SUM(is_anomaly = 1), 0) AS total_flagged FROM anomaly_scores;")
+        counts = cur.fetchone() or {"total_scored": 0, "total_flagged": 0}
+
+        sql = """
+            SELECT a.cert_id, i.name AS institution_name, s.name AS student_name,
+                   c.course_name, c.grade, c.issued_at, a.score, a.reasons
+            FROM anomaly_scores a
+            JOIN certificates c ON c.cert_id = a.cert_id
+            JOIN institutions i ON i.institution_id = c.institution_id
+            JOIN students s ON s.student_id = c.student_id
+            WHERE a.is_anomaly = 1
+        """
+        params = []
+        if inst_filter:
+            sql += " AND c.institution_id = %s"
+            params.append(int(inst_filter))
+        sql += " ORDER BY a.score DESC;"
+        cur.execute(sql, tuple(params))
+        rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    eval_metrics = None
+    eval_path = os.path.join(BASE_DIR, "evaluation_results.json")
+    if os.path.exists(eval_path):
+        with open(eval_path, "r", encoding="utf-8") as f:
+            eval_metrics = json.load(f)
+
+    ANOM_TPL = """
+    <h1>Anomaly scores</h1>
+    <p class="sub"><a href="/auditor">&larr; Auditor portal</a></p>
+    <div class="card">
+      <p><b>Scored:</b> {{ counts.total_scored }} &nbsp;|&nbsp; <b>Flagged:</b> {{ counts.total_flagged }}</p>
+      {% if eval_metrics %}
+        <p class="muted">Measured on synthetic data:
+          precision={{ eval_metrics.precision }}, recall={{ eval_metrics.recall }},
+          F1={{ eval_metrics.f1 }}, FPR={{ eval_metrics.false_positive_rate }}</p>
+      {% endif %}
+      <form method="post" style="display:inline-block; margin-right:16px;">
+        <button type="submit">Re-run detector</button>
+      </form>
+      <form method="get" style="display:inline-block;">
+        <select name="institution_id" onchange="this.form.submit()">
+          <option value="">All institutions</option>
+          {% for inst in institutions %}
+            <option value="{{ inst.institution_id }}" {% if inst_filter == inst.institution_id|string %}selected{% endif %}>{{ inst.name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="card">
+      <table>
+        <tr><th>Cert</th><th>Institution</th><th>Student</th><th>Course</th><th>Grade</th><th>Issued at</th><th>Score</th><th>Reasons</th></tr>
+        {% for r in rows %}
+        <tr>
+          <td>#{{ r.cert_id }}</td><td>{{ r.institution_name }}</td><td>{{ r.student_name }}</td>
+          <td>{{ r.course_name }}</td><td>{{ r.grade }}</td><td>{{ r.issued_at }}</td>
+          <td>{{ "%.4f"|format(r.score) }}</td><td>{{ r.reasons }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="muted">No flagged anomalies found.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    """
+    return page(
+        "Anomaly scores",
+        ANOM_TPL,
+        counts=counts,
+        eval_metrics=eval_metrics,
+        institutions=institutions,
+        inst_filter=inst_filter,
+        rows=rows,
+    )
+
+
+@app.route("/auditor/log")
+@role_required("auditor")
+def auditor_log():
+    action_filter = request.args.get("action", "").strip()
+    conn = get_connection()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute("SELECT DISTINCT action FROM audit_log ORDER BY action;")
+        actions = [r["action"] for r in cur.fetchall()]
+
+        sql = """
+            SELECT a.log_id, COALESCE(u.username, 'system') AS username,
+                   a.action, a.entity, a.entity_id, a.created_at
+            FROM audit_log a
+            LEFT JOIN users u ON u.user_id = a.user_id
+        """
+        params = []
+        if action_filter:
+            sql += " WHERE a.action = %s"
+            params.append(action_filter)
+        sql += " ORDER BY a.log_id DESC LIMIT 200;"
+        cur.execute(sql, tuple(params))
+        rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    LOG_TPL = """
+    <h1>Audit log</h1>
+    <p class="sub"><a href="/auditor">&larr; Auditor portal</a></p>
+    <div class="card">
+      <form method="get">
+        <label>Filter by action</label>
+        <select name="action" onchange="this.form.submit()">
+          <option value="">All actions</option>
+          {% for act in actions %}
+            <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="card">
+      <table>
+        <tr><th>ID</th><th>User</th><th>Action</th><th>Entity</th><th>Time</th></tr>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.log_id }}</td><td>{{ r.username }}</td><td>{{ r.action }}</td>
+          <td>{{ r.entity or '-' }}{% if r.entity_id %} #{{ r.entity_id }}{% endif %}</td>
+          <td>{{ r.created_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No audit log entries found.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    """
+    return page("Audit log", LOG_TPL, actions=actions, action_filter=action_filter, rows=rows)
 
 
 @app.route("/holder")
