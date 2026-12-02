@@ -4,3 +4,8 @@ __pycache__/
 keys/
 credentials/*.json
 .env
+.env
+.DS_Store
+*.bak
+*.sql.bak
+.env
