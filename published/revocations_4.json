@@ -3,10 +3,10 @@
     "version": 1,
     "institution_id": 4,
     "key_id": "a932c0d34b651ab82e52b8d8a29dcd68af1b951deb5b97d49380c2a89c9f15bb",
-    "issued_at": "2026-11-04T05:36:05Z",
-    "valid_until": "2026-11-05T05:36:05Z",
-    "ledger_head": "25fe3412c2df71088953a5af3db548061d6bfaa00dca98f1c1a03a34e7b82882",
-    "ledger_count": 17,
+    "issued_at": "2026-11-04T05:59:58Z",
+    "valid_until": "2026-11-05T05:59:58Z",
+    "ledger_head": "a6d96519f0b22331a8bbff2e7851c14338fdd7df1ee747e5786d2bfbd94165a5",
+    "ledger_count": 30,
     "revocations": [
       {
         "cert_id": 176,
@@ -19,8 +19,14 @@
         "revoked_at": "2026-11-04 11:06:04",
         "revocation_hash": "25fe3412c2df71088953a5af3db548061d6bfaa00dca98f1c1a03a34e7b82882",
         "prev_hash": "8163fbf96491f6350b8aa0740e067e9e215e62521f811593c5eb5c7e7d4576e4"
+      },
+      {
+        "cert_id": 527,
+        "revoked_at": "2026-11-04 11:29:58",
+        "revocation_hash": "a6d96519f0b22331a8bbff2e7851c14338fdd7df1ee747e5786d2bfbd94165a5",
+        "prev_hash": "09594569de4a3cd21747f31e6f0ce552cbabdbea7083c2883b22ebd71881525b"
       }
     ]
   },
-  "signature": "P1rKeCktdk2kEXHIPgGymtCyVyHpleCRi6CSFxW3/8x0w61tAjTdDH7xZ/bmAr2yJLJnDRnDHJZZ35V0bAeIiMfFLxocND5UPr5zzaYXXicFVrBD/dhihIB5D/5mTvbh9XBoZMeLST0mjsIb1DMfO/ABEFnjqM7S6muQNjLOCisYg0/qytIF6/Ixtor9ogv632h/r8kmiEfOmNm7QBg3xWYs1qttsq1W/KacngqFJ4MHZFIGClO6OvkEJyxUXNYEZy25Qat1qWvvTzuMGkCrClDdQfdV4pascC+hdOa6wP7CoK41qZwsJblWqRupvjJEEEeGd/51rA1lvHVbcKzSgA=="
+  "signature": "fBeT65wMZHWd8EoFcJm4hTqBrVcgIUInPrrz7qeFaqVTWaneMexQ2E+ZAdtPGDHX0b1LiKZ+fgci5QtrRx7GPYjy2lqpXVd5gLAL2jmm8codnsaPMz8oKt4AZT15bD64xc7T8Ysb7O9Zwm5YEKf40E0Yvyyx28LqEt34JdPW/kJzUAcjKeDBxlxlneUU6wTA23KlpcgnoIRKZicy/HoescXZP/5q/IrHCEWTZHHOWd4+33WMhq4arOweTzoog+0KfJEF9Ig1aOYJRqqAYoi+vbqwgONYor6LpuqSXq9Rq3WtjbaumkY22atDGAAPXetOVKIbeGZuj3/rGzEOyRVb6g=="
 }
