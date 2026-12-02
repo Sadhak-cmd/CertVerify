@@ -1,0 +1,18 @@
+{
+  "evaluated_rows": 421,
+  "precision": 0.6552,
+  "recall": 0.9048,
+  "f1": 0.76,
+  "false_positive_rate": 0.025,
+  "confusion_matrix": {
+    "tn": 390,
+    "fp": 10,
+    "fn": 2,
+    "tp": 19
+  },
+  "recall_by_kind": {
+    "burst": 1.0,
+    "grade_outlier": 0.3333,
+    "off_hours": 1.0
+  }
+}
