@@ -3,10 +3,10 @@
     "version": 1,
     "institution_id": 1,
     "key_id": "59f4c50e44c42eac266c6b3e4d337da1017727562db1ccaaf6328daaaa0bb8f3",
-    "issued_at": "2026-11-04T06:12:52Z",
-    "valid_until": "2026-11-05T06:12:52Z",
-    "ledger_head": "a6d96519f0b22331a8bbff2e7851c14338fdd7df1ee747e5786d2bfbd94165a5",
-    "ledger_count": 30,
+    "issued_at": "2026-12-02T11:39:40Z",
+    "valid_until": "2026-12-03T11:39:40Z",
+    "ledger_head": "887b011ff29f255883efb8589a30554dbbd265ee07adccc5192cc4ed12ddbe4f",
+    "ledger_count": 33,
     "revocations": [
       {
         "cert_id": 7,
@@ -67,8 +67,20 @@
         "revoked_at": "2026-11-04 11:05:47",
         "revocation_hash": "be5d1e3d2ee0ec3af921f84e5847a1ff913ccb78b1119d2309c4e35d5b1f09e2",
         "prev_hash": "72cce3f117def7e92edf705664579c4fbbf66e5ef4d8f656d09910f3644f4dd6"
+      },
+      {
+        "cert_id": 532,
+        "revoked_at": "2026-12-02 17:09:19",
+        "revocation_hash": "ed61da281625c7f5ec14d2f5c61836b48d904efa9e2fc2177cec1a89e3a6cc42",
+        "prev_hash": "df31d35af5c8fa2ce3d39aebae02357ab9672b398234935f7d06e8da27da244e"
+      },
+      {
+        "cert_id": 534,
+        "revoked_at": "2026-12-02 17:09:40",
+        "revocation_hash": "887b011ff29f255883efb8589a30554dbbd265ee07adccc5192cc4ed12ddbe4f",
+        "prev_hash": "ed61da281625c7f5ec14d2f5c61836b48d904efa9e2fc2177cec1a89e3a6cc42"
       }
     ]
   },
-  "signature": "EgMEaX/JCmTI9j9P5oo69cKB0Py5O8/8MX0nX2EiwBsM1dUNYGdP3VTJFBYYux10MeYLRHWho7rKv3ReOqz4SkTCioR+Tw4Zj5Qk3nITJszweYYg9hFDSZm5YzghvUgkr7cUcwe04shCeHMu0nrK6aoPlpcNfDp7zN3XEup84vg8lwrvE0Bcs4/jc978kxyo4FZF0qFkItSJW+bVnTBYcvEtN2+od3aS+waEa6EES/6GeR/3JOfOlrd+/RnAgSnfcb4ripJSdEI05hB9/NeXp1JBr5GjZm9kFpJ1sfsRHYKUK7YjuMC5Ou794EC4oyQLR39VZSFKgy7Ik1h0OmpiTQ=="
+  "signature": "WcGEIVYekogLwbde9aBXlVrZ+RC39c/wmFnSa/oNR2tmx/OIBvaVFLHHkD1V2UUAkGifqslfjfKCCc2nxSFqjsl3yeWLR/w12ButS2uu0Mt6VBqYylHhnQJAoNqs25V4UQQ5ZpQNL1OzZJqcHGU4zW/MQa/J7do4JmyX6muA4sjyqep3qZFYPVYqESZZqxAA/iPGoQLQvVbSQQbG6ralX4y8YFlyTc6n7MGl/0zDsk4Fvvz59ltP8O7xyZU5z8tl/aTtaNiKxOo2EoFBaIpU9+eBDez2HG1Pl756xoc3Mdnqt4rwUxfTmm0daTw5vs+fX7sleX7wItrMBqboDolFGw=="
 }
