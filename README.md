@@ -1,306 +1,82 @@
-# Certificate Verification System
+# CertVerify
 
-A tamper-evident, hash-chained certificate issuance and verification platform backed by **MySQL**, with **Isolation Forest** anomaly detection and an optional **Flask REST API**.
-
----
-
-## Table of Contents
-
-1. [Overview](#overview)
-2. [Architecture](#architecture)
-3. [File Structure](#file-structure)
-4. [Prerequisites](#prerequisites)
-5. [Setup](#setup)
-6. [Usage](#usage)
-   - [Database initialisation](#1-initialise-the-database)
-   - [Generate synthetic data](#2-generate-synthetic-data)
-   - [Issue a certificate](#3-issue-a-certificate)
-   - [Verify a certificate](#4-verify-a-certificate)
-   - [Run anomaly detection](#5-run-anomaly-detection)
-   - [Start the Flask API](#6-start-the-flask-api)
-7. [API Reference](#api-reference)
-8. [Hash-Chain Design](#hash-chain-design)
-9. [Anomaly Detection](#anomaly-detection)
-10. [Environment Variables](#environment-variables)
-
----
-
-## Overview
-
-Traditional certificate management is prone to forgery and silent data tampering. This system addresses those risks by:
-
-- **Hash-chaining** every certificate to its predecessor (similar to a blockchain), making retroactive edits detectable.
-- **Automated anomaly detection** using Isolation Forest to surface statistically unusual issuance patterns.
-- **Full audit trail** via a `verification_logs` table that records every verification attempt.
-
----
+Academic certificate issuance, offline cryptographic verification, hash-chained ledger auditing, legacy paper-certificate OCR checking, and anomaly detection built with MySQL 8, Flask 3, and Python 3.8.
 
 ## Architecture
 
-```
-┌───────────────────────────────────────────────────────┐
-│                     Flask REST API                    │
-│                        app.py                         │
-└──────────────┬──────────────────────┬─────────────────┘
-               │                      │
-   ┌───────────▼──────────┐  ┌────────▼────────────┐
-   │  issue_certificate.py │  │ verify_certificate.py│
-   └───────────┬───────────┘  └────────┬────────────┘
-               │                       │
-   ┌───────────▼───────────────────────▼────────────┐
-   │                  db_connect.py                 │
-   │          (MySQL connection helper)             │
-   └───────────────────────┬────────────────────────┘
-                           │
-              ┌────────────▼──────────────┐
-              │    MySQL: cert_verification│
-              │  ┌─────────────────────┐  │
-              │  │ issuers             │  │
-              │  │ recipients          │  │
-              │  │ certificates ←chain │  │
-              │  │ verification_logs   │  │
-              │  │ anomaly_scores      │  │
-              │  └─────────────────────┘  │
-              └───────────────────────────┘
-                           ▲
-            ┌──────────────┘
-            │  anomaly_detector.py
-            │  (Isolation Forest)
-```
+CertVerify separates certificate issuance from verification. Registrars issue certificates atomically through `ledger.issue_with_ledger()`, which locks the tip of `ledger_blocks`, inserts the certificate, appends a SHA-256 hash-chained block, logs to `audit_log`, and signs a portable JSON credential (`credentials/credential_<cert_id>.json`) plus a minimal shareable proof (`presentation_<cert_id>.json` and QR code) using the institution's 2048-bit RSA-PSS key. Public verifiers check credentials locally against pinned institution public keys and signed revocation lists without per-certificate database lookups, while auditors inspect chain integrity, audit logs, and IsolationForest anomaly scores.
 
----
+## Roles
 
-## File Structure
+- **Registrar** (`/registrar`): Login required; issues, signs, and revokes certificates for their own institution only.
+- **Student** (`/student`): Login required; views their own certificates, downloads full credentials, and shares minimal QR proofs.
+- **Verifier** (`/verifier`, `/verifier/legacy`): Public, no login; verifies digital credentials locally and checks legacy paper certificates via Tesseract OCR.
+- **Auditor** (`/auditor`): Login required; runs full hash-chain audits (`/auditor/chain`), reviews IsolationForest anomaly flags (`/auditor/anomalies`), and inspects the audit log (`/auditor/log`).
 
-```
-cert-verification-system/
-│
-├── schema.sql                  # DDL — table creation SQL
-├── db_connect.py               # Reusable MySQL connection helper
-├── issue_certificate.py        # Issue + hash-chain a certificate
-├── verify_certificate.py       # Verify a certificate against the chain
-├── generate_synthetic_data.py  # Creates fake issuance data for testing
-├── anomaly_detector.py         # Trains + runs Isolation Forest
-├── app.py                      # Flask REST API
-└── README.md                   # This file
-```
+## DBMS Features Used
 
----
-
-## Prerequisites
-
-| Dependency       | Version  | Notes                        |
-|------------------|----------|------------------------------|
-| Python           | ≥ 3.11   |                              |
-| MySQL            | ≥ 8.0    | Local or remote instance     |
-| mysql-connector-python | any | `pip install mysql-connector-python` |
-| Faker            | any      | `pip install faker`          |
-| scikit-learn     | ≥ 1.3    | For anomaly detection        |
-| pandas           | ≥ 2.0    | For feature engineering      |
-| numpy            | ≥ 1.25   |                              |
-| Flask            | ≥ 3.0    | Optional API                 |
-| flask-cors       | any      | Optional API                 |
-| matplotlib       | any      | Optional plots               |
-
-Install all at once:
-
-```bash
-pip install mysql-connector-python faker scikit-learn pandas numpy flask flask-cors matplotlib
-```
-
----
+- **Constraints**: Foreign keys, `UNIQUE` constraints, and `CHECK` constraints (`users` role links, `certificates.grade IS NOT NULL`).
+- **Indexes**: Composite index `idx_certificates_inst_issued`, `idx_certificates_student_id`, `idx_audit_log_created_at`, and `idx_anomaly_scores_is_anomaly`.
+- **Views**: `v_certificate_status` (per-certificate status with revocation flag) and `v_institution_stats` (per-institution issued, revoked, and anomalous counts).
+- **Triggers**: `BEFORE UPDATE` and `BEFORE DELETE` on `ledger_blocks` enforcing append-only storage (`SQLSTATE '45000'`), plus `AFTER INSERT` on `certificates` writing to `audit_log`.
+- **Stored Procedure**: `sp_institution_report(IN inst INT)` in `sql/demo_queries.sql`.
+- **Transactions & Row Locking**: Atomic issuance with `SELECT ... FOR UPDATE` on `ledger_blocks` and `ROLLBACK` on failure.
+- **Window Functions**: `LAG(block_hash) OVER (ORDER BY block_id ASC)` for chain link verification and `RANK() OVER (...)` for institution volume.
+- **MySQL Roles**: Least-privilege roles (`app_registrar`, `app_student_reader`, `app_auditor`, `app_verifier`) in `sql/roles.sql`.
 
 ## Setup
 
-### 1. Initialise the Database
+1. Clone the repository and enter the project folder:
+   ```bash
+   git clone <repo-url> && cd CertificateVerificationSystem
+   ```
+2. Create and activate a Python 3.8 virtual environment:
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate
+   ```
+3. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Copy `.env.example` to `.env` and fill in your MySQL credentials and `SECRET_KEY`:
+   ```bash
+   cp .env.example .env
+   ```
+5. Create the MySQL database and load the schema:
+   ```bash
+   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS cert_verification;"
+   mysql -u root -p cert_verification < sql/schema.sql
+   ```
+6. Create demo users, seed demo data, and start the Flask app:
+   ```bash
+   python create_demo_users.py
+   python seed_demo.py
+   python app.py
+   ```
+   Open `http://127.0.0.1:5050`.
+
+## Demo Accounts
+
+| Username | Role | Password | Scope |
+| --- | --- | --- | --- |
+| `reg_<institution_id>` | `registrar` | `demo1234` | Own institution |
+| `stu_<roll_number>` | `student` | `demo1234` | First 10 students, own certs |
+| `auditor` | `auditor` | `audit1234` | Chain audit, logs, anomalies |
+
+## Running Tests
 
 ```bash
-mysql -u root -p < schema.sql
+python test_access.py
+python test_ledger.py
+python test_anomaly.py
+python test_key_manager.py
+python test_signed_credential.py
+python test_revocation.py
+python test_offline.py
 ```
 
-This creates the `cert_verification` database and all five tables.
+## Honest Limitations
 
-### 2. Configure the connection
-
-Set environment variables (or edit `db_connect.py`):
-
-```bash
-export DB_HOST=localhost
-export DB_PORT=3306
-export DB_USER=root
-export DB_PASSWORD=your_password
-export DB_NAME=cert_verification
-```
-
----
-
-## Usage
-
-### 1. Initialise the Database
-
-```bash
-mysql -u root -p < schema.sql
-```
-
-### 2. Generate Synthetic Data
-
-```bash
-python generate_synthetic_data.py \
-    --issuers    10  \
-    --recipients 200 \
-    --certs      500 \
-    --anomalies  0.05
-```
-
-This seeds the DB with 10 issuers, 200 recipients, and 500 certificates, of which ~5% have deliberately tampered hashes.
-
-### 3. Issue a Certificate
-
-```bash
-python issue_certificate.py \
-    --recipient-email student@example.com \
-    --issuer-email    uni@example.com \
-    --course          "Machine Learning Fundamentals" \
-    --grade           "A" \
-    --issue-date      2026-09-01 \
-    --expiry-date     2029-09-01
-```
-
-Output:
-```
-Certificate issued successfully. UUID: 550e8400-e29b-41d4-a716-446655440000
-```
-
-### 4. Verify a Certificate
-
-```bash
-python verify_certificate.py --uuid 550e8400-e29b-41d4-a716-446655440000
-```
-
-Output:
-```
-Status  : VALID
-Message : Certificate is authentic and the hash chain is intact.
-
-Details:
-  cert_uuid            : 550e8400-e29b-41d4-a716-446655440000
-  recipient_name       : Jane Doe
-  course_name          : Machine Learning Fundamentals
-  grade                : A
-  issue_date           : 2026-09-01
-  ...
-```
-
-### 5. Run Anomaly Detection
-
-```bash
-python anomaly_detector.py \
-    --contamination 0.05 \
-    --n-estimators  200  \
-    --save-model    model.pkl \
-    --plot
-```
-
-Results are written to the `anomaly_scores` table and printed to stdout.
-
-### 6. Start the Flask API
-
-```bash
-python app.py
-```
-
-The server starts at `http://localhost:5000`.
-
----
-
-## API Reference
-
-| Method | Endpoint                              | Description                      |
-|--------|---------------------------------------|----------------------------------|
-| GET    | `/api/health`                         | Health check                     |
-| POST   | `/api/certificates/issue`             | Issue a new certificate          |
-| GET    | `/api/certificates/<uuid>/verify`     | Verify a certificate             |
-| GET    | `/api/certificates/<uuid>`            | Fetch certificate details        |
-| POST   | `/api/anomaly/run`                    | Run Isolation Forest detection   |
-| GET    | `/api/anomaly/scores`                 | List anomaly scores              |
-
-### POST `/api/certificates/issue`
-
-```json
-{
-  "recipient_email": "student@example.com",
-  "issuer_email":    "uni@example.com",
-  "course_name":     "Machine Learning Fundamentals",
-  "issue_date":      "2026-09-01",
-  "expiry_date":     "2029-09-01",
-  "grade":           "A"
-}
-```
-
-### GET `/api/certificates/<uuid>/verify`
-
-```json
-{
-  "ok": true,
-  "data": {
-    "status":  "VALID",
-    "message": "Certificate is authentic and the hash chain is intact.",
-    "details": { ... }
-  }
-}
-```
-
----
-
-## Hash-Chain Design
-
-Each certificate stores three hash values:
-
-| Field           | Formula                                        |
-|-----------------|------------------------------------------------|
-| `cert_hash`     | `SHA-256(canonical JSON of cert payload)`      |
-| `prev_cert_hash`| `chain_hash` of the immediately preceding cert |
-| `chain_hash`    | `SHA-256(cert_hash + prev_cert_hash)`          |
-
-Verification recomputes both `cert_hash` and `chain_hash` from the raw data and compares them to the stored values. Any discrepancy reveals tampering.
-
-The first certificate in the chain uses the sentinel string `"GENESIS"` as `prev_cert_hash`.
-
----
-
-## Anomaly Detection
-
-The Isolation Forest is trained on the following features extracted from every certificate:
-
-| Feature              | Description                                  |
-|----------------------|----------------------------------------------|
-| `issuer_id`          | Integer ID of the issuing organisation       |
-| `recipient_id`       | Integer ID of the recipient                  |
-| `course_enc`         | Label-encoded course name                    |
-| `grade_enc`          | Label-encoded grade                          |
-| `issue_year`         | Calendar year of issuance                    |
-| `issue_month`        | Month of issuance                            |
-| `issue_day_of_week`  | Day of week (0 = Monday)                     |
-| `validity_days`      | `expiry_date - issue_date` in days           |
-| `cert_hash_entropy`  | Shannon entropy of the hex cert_hash string  |
-| `prev_hash_is_null`  | 1 if this is the first cert in the chain     |
-
-Certificates with a negative `decision_function` score are labelled as anomalies and written to the `anomaly_scores` table.
-
----
-
-## Environment Variables
-
-| Variable      | Default       | Description               |
-|---------------|---------------|---------------------------|
-| `DB_HOST`     | `localhost`   | MySQL host                |
-| `DB_PORT`     | `3306`        | MySQL port                |
-| `DB_USER`     | `root`        | MySQL username            |
-| `DB_PASSWORD` | *(empty)*     | MySQL password            |
-| `DB_NAME`     | `cert_verification` | Database name        |
-
----
-
-## License
-
-MIT — see `LICENSE` for details.
+- **Tamper-evident, not tamper-proof**: A single-operator MySQL ledger detects unauthorized edits to `certificates` or `ledger_blocks` via hash-chain verification, but a privileged database administrator with root access could rewrite both tables and drop triggers.
+- **Synthetic ML evaluation**: `anomaly_detector.py` precision, recall, F1, and false-positive rate in `evaluation_results.json` are measured on synthetic data generated by `generate_synthetic_data.py`, not real-world institutional fraud data.

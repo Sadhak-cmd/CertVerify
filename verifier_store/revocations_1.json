@@ -3,10 +3,10 @@
     "version": 1,
     "institution_id": 1,
     "key_id": "59f4c50e44c42eac266c6b3e4d337da1017727562db1ccaaf6328daaaa0bb8f3",
-    "issued_at": "2026-12-02T13:00:48Z",
-    "valid_until": "2026-12-03T13:00:48Z",
-    "ledger_head": "dcf1c972d21ad79e7e2fb54942986af51506c17c44d12761fbda6832bd1c7b5a",
-    "ledger_count": 34,
+    "issued_at": "2026-12-02T17:22:28Z",
+    "valid_until": "2026-12-03T17:22:28Z",
+    "ledger_head": "dbaffb9d06e22961c9f3c8af671fd57aa5f9adf5b15f36ad6233762f7f5364a9",
+    "ledger_count": 36,
     "revocations": [
       {
         "cert_id": 7,
@@ -85,8 +85,20 @@
         "revoked_at": "2026-12-02 18:30:48",
         "revocation_hash": "dcf1c972d21ad79e7e2fb54942986af51506c17c44d12761fbda6832bd1c7b5a",
         "prev_hash": "887b011ff29f255883efb8589a30554dbbd265ee07adccc5192cc4ed12ddbe4f"
+      },
+      {
+        "cert_id": 970,
+        "revoked_at": "2026-12-02 22:52:27",
+        "revocation_hash": "48e76029d0f249105fbd7805bfdad9fc4241bcb1c0e2112503d6c1ca48c1034b",
+        "prev_hash": "dcf1c972d21ad79e7e2fb54942986af51506c17c44d12761fbda6832bd1c7b5a"
+      },
+      {
+        "cert_id": 972,
+        "revoked_at": "2026-12-02 22:52:28",
+        "revocation_hash": "dbaffb9d06e22961c9f3c8af671fd57aa5f9adf5b15f36ad6233762f7f5364a9",
+        "prev_hash": "48e76029d0f249105fbd7805bfdad9fc4241bcb1c0e2112503d6c1ca48c1034b"
       }
     ]
   },
-  "signature": "G8qTSejLxZZFkXb/3jJ0S1S2QmxW3mQZLYCOedqvx9WVWx/Kx16wJANUUcWjxzqiQUv47VS4eYom7/W1Ki8vXEwCOY5jNF/+h/z06e74NoUVNk7NGTV+PNBD9XpOhOjAslMxTuriL1F/ab7m6vkdtW7+Go+JokRqOc1py6lX8nkMlot2hVVMbvUU0IO7KmR+nv1uqYY/iHM6NOgRjZZkuNHZhZ5UhvrOoRgmyV5+3Ytyz6CeLx9u9mMh/clK2z7VJt5OXZMkK0Q34hXMOhYZur1GBwssLGPAm0lTlogule4ggffyuKJ6szgj5/fvkRhBWIvobtL4CCikat+pQP4WCw=="
+  "signature": "HiHYJlCkiMzjy0ia4PGaiy/KzXqXo4HqUpJ+1u8LSrFmUk/73D6YV0udXlGXhuHh356gqHAT1Kdxifyujwi/V36ETvg455ypy3tZXLl7VNgUaolbb/n8XAuJyIS0VP1vjml78e8cxpopOIH/cGq1QNAIUcSGQEuiFSptiIK/5LKUsNonsvn4/PbO3EflqQ3bj/sfzIvgC7QX+CujKeqIkZyZxPnoSBdD+K2ykasV/oIAnZ3fXLRtv00qBbTrHWR5Zm88FA7UhoFBivCXrsaJXQ0orbypzjQHNXTec/Cqa7ArJFxnUMCNZ34IP3VeEiJ3DVNM7t231EaVDRAoiBOsyQ=="
 }
